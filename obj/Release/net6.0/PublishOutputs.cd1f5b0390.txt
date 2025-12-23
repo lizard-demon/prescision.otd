@@ -1,0 +1,3 @@
+/home/usr/Development/prescision/bin/Release/net6.0/publish/SimplePrecision.dll
+/home/usr/Development/prescision/bin/Release/net6.0/publish/SimplePrecision.pdb
+/home/usr/Development/prescision/bin/Release/net6.0/publish/SimplePrecision.deps.json

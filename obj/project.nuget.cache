@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "S9KhSMAU0CqziO5ssRcOp6ClzI0TEN6Uz3LALbWN3WR5lq59JJFXGD+aAPf8x4z+bHJoOX+sbQLB3/wwt0iopg==",
+  "success": true,
+  "projectFilePath": "/home/usr/Development/prescision/SimplePrecision.csproj",
+  "expectedPackageFiles": [
+    "/home/usr/.nuget/packages/opentabletdriver.plugin/0.6.0.4/opentabletdriver.plugin.0.6.0.4.nupkg.sha512",
+    "/home/usr/.nuget/packages/microsoft.netcore.app.ref/6.0.36/microsoft.netcore.app.ref.6.0.36.nupkg.sha512",
+    "/home/usr/.nuget/packages/microsoft.aspnetcore.app.ref/6.0.36/microsoft.aspnetcore.app.ref.6.0.36.nupkg.sha512"
+  ],
+  "logs": []
+}
