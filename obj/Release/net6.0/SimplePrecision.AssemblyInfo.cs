@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SimplePrecision")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2628ced27406119dc327ec33a7f1280f3f02cb19")]
 [assembly: System.Reflection.AssemblyProductAttribute("SimplePrecision")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SimplePrecision")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

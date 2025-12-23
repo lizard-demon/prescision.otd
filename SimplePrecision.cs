@@ -8,93 +8,105 @@ using OpenTabletDriver.Plugin.Tablet;
 namespace SimplePrecisionPlugin
 {
     /// <summary>
-    /// Shared state management. 
-    /// Null = No binding is active (use Filter's BaseScale).
-    /// Value = A binding is forcing this specific scale.
+    /// Holds the global sensitivity multiplier. 
+    /// Accessed by Bindings (to write) and the Filter (to read).
     /// </summary>
     internal static class PrecisionState
     {
-        internal static float? OverrideScale { get; set; } = null;
+        // Default to 1f to ensure safety if filter hasn't initialized yet.
+        public static float CurrentScale { get; set; } = 1f;
+
+        /// <summary>
+        /// Parses the input string and updates the CurrentScale.
+        /// Supported formats: "0.5" (Absolute), "+0.1" (Relative Add), "-0.2" (Relative Sub).
+        /// </summary>
+        public static void Apply(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input)) return;
+
+            input = input.Trim();
+            
+            // Check for relative operations
+            bool isRelativeAdd = input.StartsWith("+");
+            bool isRelativeSub = input.StartsWith("-");
+
+            // Strip operators for parsing
+            string cleanInput = input.TrimStart('+', '-');
+
+            if (float.TryParse(cleanInput, out float value))
+            {
+                if (isRelativeAdd)
+                    CurrentScale += value;
+                else if (isRelativeSub)
+                    CurrentScale -= value;
+                else
+                    CurrentScale = value; // Absolute assignment
+
+                // Safety clamp to prevent negative or zero scale (causes math errors/inversion)
+                if (CurrentScale < 0.01f) CurrentScale = 0.01f;
+            }
+        }
     }
 
-    [PluginName("Precision Mode Binding")]
+    [PluginName("Precision Math Binding")]
     public class PrecisionBinding : IStateBinding
     {
-        public static string[] ValidModes => new[] { "Toggle", "Hold" };
+        [Property("On Press"), DefaultPropertyValue("0.5")]
+        public string OnPress { get; set; } = "0.5";
 
-        [Property("Mode"), PropertyValidated(nameof(ValidModes))]
-        public string? Mode { set; get; } = "Hold";
-
-        [Property("Target Scale"), DefaultPropertyValue(0.3f)]
-        public float TargetScale { get; set; } = 0.3f;
+        [Property("On Release"), DefaultPropertyValue("")]
+        public string OnRelease { get; set; } = "";
 
         public void Press(TabletReference tablet, IDeviceReport report)
         {
-            if (Mode == "Hold")
-            {
-                PrecisionState.OverrideScale = TargetScale;
-            }
-            else if (Mode == "Toggle")
-            {
-                // If currently set to this scale, turn it off (null). 
-                // Otherwise, set it to this scale.
-                if (PrecisionState.OverrideScale == TargetScale)
-                    PrecisionState.OverrideScale = null;
-                else
-                    PrecisionState.OverrideScale = TargetScale;
-            }
+            PrecisionState.Apply(OnPress);
         }
 
         public void Release(TabletReference tablet, IDeviceReport report)
         {
-            if (Mode == "Hold")
-            {
-                // Only clear if WE are the ones who set it. 
-                // Prevents clearing if another binding took over while we were holding.
-                if (PrecisionState.OverrideScale == TargetScale)
-                    PrecisionState.OverrideScale = null;
-            }
+            PrecisionState.Apply(OnRelease);
         }
     }
 
-    [PluginName("Precision Mode Filter")]
+    [PluginName("Precision Math Filter")]
     public class PrecisionFilter : IPositionedPipelineElement<IDeviceReport>
     {
         public event Action<IDeviceReport>? Emit;
 
-        // The "Default" state when no keys are pressed.
-        // Set to 1.0 for Standard behavior. 
-        // Set to 0.2 (or similar) for "Always Slow" behavior.
-        [SliderProperty("Base Scale", 0.0f, 10f, 1f), DefaultPropertyValue(1f)]
-        public float BaseScale { get; set; } = 1f;
+        [SliderProperty("Start Sensitivity", 0.1f, 5f, 1f), DefaultPropertyValue(1f)]
+        public float StartSensitivity { get; set; } = 1f;
 
         public PipelinePosition Position => PipelinePosition.PostTransform;
 
-        private Vector2 _startingPoint;
-        private float _lastUsedScale = -1f; 
+        private Vector2 _anchorPoint;
+        private float _lastKnownScale = -1f;
+        private bool _initialized = false;
 
         public void Consume(IDeviceReport value)
         {
+            // One-time initialization to sync Global State with UI Slider
+            if (!_initialized)
+            {
+                PrecisionState.CurrentScale = StartSensitivity;
+                _initialized = true;
+            }
+
             if (value is ITabletReport report)
             {
-                // Determine current effective scale
-                float currentScale = PrecisionState.OverrideScale ?? BaseScale;
+                float currentScale = PrecisionState.CurrentScale;
 
-                // Detect state change to reset the anchor point
-                // Float comparison with epsilon is safer, but strictly equality checks work 
-                // here because we are comparing the exact same assigned float instances.
-                if (currentScale != _lastUsedScale)
+                // If the global scale changed (via a binding), we must reset the 
+                // anchor point to prevent the cursor from teleporting.
+                if (Math.Abs(currentScale - _lastKnownScale) > 0.0001f)
                 {
-                    _startingPoint = report.Position;
-                    _lastUsedScale = currentScale;
+                    _anchorPoint = report.Position;
+                    _lastKnownScale = currentScale;
                 }
 
-                // Apply Precision Math
-                // Note: If scale is 1.0, this math is technically redundant but harmless.
-                // We keep it running to ensure seamless transitions between states.
-                var delta = (report.Position - _startingPoint) * currentScale;
-                report.Position = _startingPoint + delta;
-                
+                // Apply relative scaling from the anchor point
+                Vector2 delta = (report.Position - _anchorPoint) * currentScale;
+                report.Position = _anchorPoint + delta;
+
                 value = report;
             }
 
